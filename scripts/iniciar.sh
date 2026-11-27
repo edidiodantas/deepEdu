@@ -104,16 +104,13 @@ else
   echo "    Painel OK."
 fi
 
-# O ícone abre só o chat do aluno; o painel fica ligado para o administrador (abrir pelo endereço).
-URL="http://localhost:${API_PORT}/"
-PANEL_URL="http://localhost:${PANEL_PORT}"
+URL="http://localhost:${PANEL_PORT}"
 if [[ -z "${NO_BROWSER:-}" ]] && command -v xdg-open >/dev/null 2>&1; then
   xdg-open "$URL" >/dev/null 2>&1 &
 fi
 
 echo
 echo "==> DeepEdu ligado: $URL"
-echo "    Painel do administrador: $PANEL_URL"
 echo "    Deixe esta janela aberta. Para desligar, feche a janela ou aperte Ctrl+C."
 
 if [[ -z "$API_PID" && -z "$PANEL_PID" ]]; then
