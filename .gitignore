@@ -34,3 +34,4 @@ control_panel/.streamlit/secrets.toml
 
 # Logs do scripts/iniciar.sh
 data/logs/
+data/escola.txt

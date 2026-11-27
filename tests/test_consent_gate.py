@@ -86,6 +86,26 @@ class ConsentGateTests(unittest.TestCase):
         blocked = consent_gate(phone, "Quanto é 2+2?", correlation_id="b7")
         self.assertEqual(blocked["answer"], consent_prompt())
 
+    def test_school_name_saved_by_admin_appears_in_notice(self):
+        from app.audit.consent import school_name, set_school_name
+        from app.core.config import settings
+
+        old_dir = settings.MATERIALS_DIR
+        with tempfile.TemporaryDirectory() as tmp:
+            settings.MATERIALS_DIR = os.path.join(tmp, "materials")
+            try:
+                self.assertEqual(school_name(), settings.CONSENT_SCHOOL_NAME.strip() or "sua escola")
+                self.assertEqual(set_school_name("  Escola   Estadual Exemplo \n"), "Escola Estadual Exemplo")
+                self.assertIn("Escola Estadual Exemplo", consent_notice())
+                self.assertIn("Escola Estadual Exemplo", consent_prompt())
+                with self.assertRaises(ValueError):
+                    set_school_name("x" * 121)
+                self.assertEqual(school_name(), "Escola Estadual Exemplo")
+                set_school_name("")
+                self.assertEqual(school_name(), settings.CONSENT_SCHOOL_NAME.strip() or "sua escola")
+            finally:
+                settings.MATERIALS_DIR = old_dir
+
     def test_perguntar_endpoint_calls_consent_gate_first(self):
         path = os.path.join(os.path.dirname(__file__), "..", "app", "api", "main.py")
         with open(path, encoding="utf-8") as fh:

@@ -453,6 +453,24 @@ with tab2:
             st.code(f"{code}\n{body}")
 
 with tab3:
+    st.subheader("Nome da escola no aviso de consentimento")
+    try:
+        ecode, edata = _get("/admin/escola")
+    except requests.RequestException:
+        ecode, edata = 0, {}
+    atual = edata.get("name", "") if ecode == 200 and isinstance(edata, dict) else ""
+    novo_nome = st.text_input("Nome da escola", value=atual, max_chars=120, key="nome_escola")
+    st.caption("Aparece no aviso que o aluno lê antes de clicar em \"Li e aceito\". Em branco, volta ao valor do .env.")
+    if st.button("Salvar nome da escola"):
+        try:
+            scode, sbody = _post("/admin/escola", {"name": novo_nome})
+        except requests.RequestException as exc:
+            scode, sbody = 0, str(exc)
+        if scode == 200:
+            st.success("Nome da escola salvo.")
+        else:
+            st.error(f"Erro {scode}: {sbody}")
+    st.divider()
     st.subheader("Matrícula ECA (Lei 15.211/2025)")
     st.caption("Cadastre o aluno com o consentimento dos responsáveis, consulte a trilha de auditoria e registre incidentes.")
     enroll_phone = st.text_input("Telefone do aluno", value="+5511999999999", key="enroll_phone")
