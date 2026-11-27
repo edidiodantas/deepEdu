@@ -202,7 +202,7 @@ with tab_inicio:
 | **Pergunta** | Testar o tutor como se fosse um aluno. |
 | **Materiais** | Enviar, listar e remover os PDFs/TXT/MD do conteúdo e **reindexar**. |
 | **Aluno** | Assinatura individual: ativar manualmente ou gerar link de pagamento. |
-| **Escola** | Plano escola: criar escola, vincular aluno, pagamento e ativação. |
+| **Escola** | Nome da escola no aviso de consentimento; plano escola: criar escola, vincular aluno, pagamento e ativação. |
 | **ECA / Auditoria** | Matrícula com consentimento dos responsáveis, logs de auditoria, exportar CSV e incidentes. |
 
 **Primeiro uso:** 1) envie os materiais na aba *Materiais* → 2) clique em *Reindexar* → 3) teste na aba *Pergunta*.
@@ -415,10 +415,36 @@ with tab1:
             st.code(f"{code}\n{body}")
 
 with tab2:
+    st.subheader("Nome da escola no aviso de consentimento")
+    try:
+        ecode, edata = _get("/admin/escola")
+    except requests.RequestException:
+        ecode, edata = 0, {}
+    atual = edata.get("name", "") if ecode == 200 and isinstance(edata, dict) else ""
+    novo_nome = st.text_input("Nome da escola", value=atual, max_chars=120, key="nome_escola")
+    st.caption("Aparece no aviso que o aluno lê antes de clicar em \"Li e aceito\". Em branco, volta ao valor do .env.")
+    if st.button("Salvar nome da escola"):
+        try:
+            scode, sbody = _post("/admin/escola", {"name": novo_nome})
+        except requests.RequestException as exc:
+            scode, sbody = 0, str(exc)
+        if scode == 200:
+            st.success("Nome da escola salvo. Veja abaixo como o aviso ficou.")
+        else:
+            st.error(f"Erro {scode}: {sbody}")
+    try:
+        previa = requests.get(f"{BASE_URL}/consentimento", params={"student_id": "previa-aviso"}, timeout=20).json()
+    except (requests.RequestException, ValueError):
+        previa = {}
+    if previa.get("notice"):
+        st.caption("Prévia do aviso que o aluno vê antes de clicar em \"Li e aceito\":")
+        st.info(previa["notice"].replace("\n", "  \n"))
+    st.caption("Quem já clicou em \"Li e aceito\" não vê o aviso de novo. Para conferir, use um código de aluno novo na aba Pergunta.")
+    st.divider()
     st.subheader("Plano Escola")
     st.caption("Cadastre a escola, vincule alunos a ela e controle o plano/pagamento da escola.")
     school_id = st.text_input("ID da escola", value="escola-alpha")
-    school_name = st.text_input("Nome da escola", value="Escola Alpha")
+    school_name = st.text_input("Nome da escola no cadastro do plano", value="Escola Alpha")
     school_phone = st.text_input("Telefone do aluno para vincular", value="+5511888888888")
     school_paid_until = st.text_input(
         "paid_until escola (ISO, opcional)",
@@ -453,24 +479,6 @@ with tab2:
             st.code(f"{code}\n{body}")
 
 with tab3:
-    st.subheader("Nome da escola no aviso de consentimento")
-    try:
-        ecode, edata = _get("/admin/escola")
-    except requests.RequestException:
-        ecode, edata = 0, {}
-    atual = edata.get("name", "") if ecode == 200 and isinstance(edata, dict) else ""
-    novo_nome = st.text_input("Nome da escola", value=atual, max_chars=120, key="nome_escola")
-    st.caption("Aparece no aviso que o aluno lê antes de clicar em \"Li e aceito\". Em branco, volta ao valor do .env.")
-    if st.button("Salvar nome da escola"):
-        try:
-            scode, sbody = _post("/admin/escola", {"name": novo_nome})
-        except requests.RequestException as exc:
-            scode, sbody = 0, str(exc)
-        if scode == 200:
-            st.success("Nome da escola salvo.")
-        else:
-            st.error(f"Erro {scode}: {sbody}")
-    st.divider()
     st.subheader("Matrícula ECA (Lei 15.211/2025)")
     st.caption("Cadastre o aluno com o consentimento dos responsáveis, consulte a trilha de auditoria e registre incidentes.")
     enroll_phone = st.text_input("Telefone do aluno", value="+5511999999999", key="enroll_phone")
