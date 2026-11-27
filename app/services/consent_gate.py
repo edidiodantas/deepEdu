@@ -8,11 +8,15 @@ Toda mensagem recebida pelo tutor passa por aqui antes de chegar ao pipeline RAG
   e não é processada.
 
 Se o consentimento estiver ativo, a função devolve None e a pergunta segue normalmente.
+
+A tela de aceite do chat e do painel usa consent_status (consulta, sem registro) e
+accept_by_button (botão "Li e aceito"), que grava o mesmo registro do ACEITO digitado.
 """
 
 from __future__ import annotations
 
 from app.audit.consent import (
+    consent_notice,
     consent_prompt,
     grant_consent,
     has_active_consent,
@@ -23,6 +27,7 @@ from app.audit.consent import (
 )
 from app.audit.hashing import phone_hash, pseudonymize_session_id
 from app.audit.service import log_event
+from app.core.config import settings
 
 CONSENT_GRANTED_MESSAGE = (
     "Consentimento registrado. Agora você pode enviar sua pergunta de Matemática."
@@ -36,6 +41,26 @@ def _gate_response(answer: str, *, consent_active: bool) -> dict:
         "consent_active": consent_active,
         "sources": [],
     }
+
+
+def consent_status(phone: str) -> dict:
+    """Situação do consentimento, para a tela de aceite. Não registra nada."""
+    return {
+        "consent_active": has_active_consent(phone),
+        "notice": consent_notice(),
+        "terms_version": settings.CONSENT_TERMS_VERSION,
+    }
+
+
+def accept_by_button(phone: str, *, correlation_id: str) -> dict:
+    """Registra o aceite dado pelo botão "Li e aceito" (mesmo registro do ACEITO digitado)."""
+    if not has_active_consent(phone):
+        grant_consent(
+            phone=phone,
+            correlation_id=correlation_id,
+            session_id=pseudonymize_session_id(phone),
+        )
+    return {"consent_active": True, "answer": CONSENT_GRANTED_MESSAGE}
 
 
 def consent_gate(phone: str, message: str, *, correlation_id: str) -> dict | None:

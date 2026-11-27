@@ -74,6 +74,23 @@ def _render_pergunta(is_admin: bool):
     st.subheader("Pergunte ao tutor")
     st.caption("Escreva sua dúvida de matemática. O tutor responde com base nos materiais da escola.")
     student_id = st.text_input("Seu código de aluno", value="aluno-local")
+    aluno = student_id.strip() or "aluno-local"
+    # Tela de aceite: sem consentimento ativo, mostra o aviso e o botão antes da pergunta.
+    try:
+        status = requests.get(f"{BASE_URL}/consentimento", params={"student_id": aluno}, timeout=20).json()
+    except (requests.RequestException, ValueError):
+        status = {}
+    if status and not status.get("consent_active", True):
+        st.info(status.get("notice", "").replace("\n", "  \n"))
+        if st.button("Li e aceito", type="primary"):
+            try:
+                resp = requests.post(f"{BASE_URL}/consentimento", json={"student_id": aluno}, timeout=20)
+            except requests.RequestException:
+                resp = None
+            if resp is not None and resp.status_code == 200:
+                st.rerun()
+            st.error("Não foi possível registrar o aceite agora.")
+        return
     question = st.text_area("Sua pergunta")
     if st.button("Perguntar", type="primary"):
         if not question.strip():

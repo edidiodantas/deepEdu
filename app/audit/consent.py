@@ -23,6 +23,19 @@ def consent_prompt() -> str:
     )
 
 
+def consent_notice() -> str:
+    """Aviso mostrado na tela de aceite (botão "Li e aceito"), sem a instrução de digitar ACEITO."""
+    school = settings.CONSENT_SCHOOL_NAME.strip() or "sua escola"
+    return (
+        f"Sou o tutor de Matematica da {school}.\n"
+        "Para te ajudar, registro nossas conversas de forma segura, conforme a "
+        "politica de privacidade da escola e a lei de protecao de menores no ambiente digital.\n"
+        "Seus pais ou responsaveis autorizaram este uso.\n"
+        "Para encerrar a qualquer momento, envie SAIR.\n"
+        "Duvidas sobre privacidade: fale com a secretaria da escola."
+    )
+
+
 def consent_denied_message() -> str:
     return (
         "Nao posso processar sua mensagem sem consentimento registrado.\n"

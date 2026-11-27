@@ -120,6 +120,8 @@
       border-bottom-left-radius: 4px;
     }
     .erro { border: 1px solid #e7b3b3; background: #fff6f6; }
+    .aceite { border: 2px solid #174ea6; }
+    .aceite button { margin-top: 10px; padding: 8px 16px; }
     form {
       display: flex;
       align-items: center;
@@ -219,22 +221,45 @@
       return el;
     }
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const question = texto.value.trim();
-      if (!question) return;
-      texto.value = "";
-      bolha("aluno", question);
-      const espera = bolha("tutor", "Estou pensando…");
+    const SAIDA = ["sair", "parar", "cancelar", "excluir", "stop"];
+    const aluno = () => nome.value.trim() || "aluno-local";
+
+    // Tela de aceite: a pergunta fica só no navegador e é enviada depois do clique.
+    function pedirAceite(espera, aviso, question) {
+      espera.className = "bolha tutor aceite";
+      espera.textContent = aviso;
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.textContent = "Li e aceito";
+      espera.appendChild(document.createElement("br"));
+      espera.appendChild(botao);
+      enviar.disabled = true;
+      botao.addEventListener("click", async () => {
+        botao.disabled = true;
+        try {
+          const resp = await fetch("/consentimento", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ student_id: aluno() })
+          });
+          if (!resp.ok) throw new Error(String(resp.status));
+          espera.className = "bolha tutor";
+          espera.textContent = "Consentimento registrado.";
+          await perguntar(question, bolha("tutor", "Estou pensando…"));
+        } catch (err) {
+          botao.disabled = false;
+          espera.classList.add("erro");
+        }
+      });
+    }
+
+    async function perguntar(question, espera) {
       enviar.disabled = true;
       try {
         const resp = await fetch("/perguntar", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            student_id: nome.value.trim() || "aluno-local",
-            question: question
-          })
+          body: JSON.stringify({ student_id: aluno(), question: question })
         });
         const data = await resp.json();
         if (!resp.ok) {
@@ -250,6 +275,30 @@
         enviar.disabled = false;
         texto.focus();
       }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const question = texto.value.trim();
+      if (!question) return;
+      texto.value = "";
+      bolha("aluno", question);
+      const espera = bolha("tutor", "Estou pensando…");
+      if (SAIDA.includes(question.toLowerCase())) {
+        await perguntar(question, espera);   // SAIR segue o fluxo de revogação da API
+        return;
+      }
+      try {
+        const resp = await fetch("/consentimento?student_id=" + encodeURIComponent(aluno()));
+        const status = await resp.json();
+        if (resp.ok && !status.consent_active) {
+          pedirAceite(espera, status.notice, question);
+          return;
+        }
+      } catch (err) {
+        // Sem a consulta, a própria API barra a pergunta e devolve o pedido de ACEITO.
+      }
+      await perguntar(question, espera);
     });
 
     texto.addEventListener("keydown", (event) => {

@@ -10,9 +10,14 @@ os.environ.setdefault("PHONE_ENCRYPTION_KEY", "")
 os.environ.setdefault("CONSENT_TERMS_VERSION", "1.0")
 
 from app.audit import init_audit
-from app.audit.consent import consent_prompt, has_active_consent, optout_confirmation
+from app.audit.consent import consent_notice, consent_prompt, has_active_consent, optout_confirmation
 from app.audit.repository import fetch_audit_logs
-from app.services.consent_gate import CONSENT_GRANTED_MESSAGE, consent_gate
+from app.services.consent_gate import (
+    CONSENT_GRANTED_MESSAGE,
+    accept_by_button,
+    consent_gate,
+    consent_status,
+)
 
 
 class ConsentGateTests(unittest.TestCase):
@@ -44,6 +49,41 @@ class ConsentGateTests(unittest.TestCase):
         self.assertEqual(result["answer"], optout_confirmation())
         self.assertFalse(has_active_consent(phone))
         blocked = consent_gate(phone, "Quanto é 2+2?", correlation_id="g6")
+        self.assertEqual(blocked["answer"], consent_prompt())
+
+    def test_status_does_not_register_anything(self):
+        phone = "aluno-botao-1"
+        before = len(fetch_audit_logs())
+        status = consent_status(phone)
+        self.assertFalse(status["consent_active"])
+        self.assertEqual(status["notice"], consent_notice())
+        self.assertNotIn("ACEITO", status["notice"])
+        self.assertFalse(has_active_consent(phone))
+        self.assertEqual(len(fetch_audit_logs()), before)
+
+    def test_button_grants_same_consent_as_typed_accept(self):
+        phone = "aluno-botao-2"
+        result = accept_by_button(phone, correlation_id="b1")
+        self.assertTrue(result["consent_active"])
+        self.assertTrue(has_active_consent(phone))
+        self.assertTrue(consent_status(phone)["consent_active"])
+        self.assertIsNone(consent_gate(phone, "Quanto é 2+2?", correlation_id="b2"))
+        actions = [row["action"] for row in fetch_audit_logs() if row["correlation_id"] == "b1"]
+        self.assertEqual(actions, ["consent.granted"])
+
+    def test_button_twice_registers_once(self):
+        phone = "aluno-botao-3"
+        accept_by_button(phone, correlation_id="b3")
+        accept_by_button(phone, correlation_id="b4")
+        actions = [row["action"] for row in fetch_audit_logs() if row["correlation_id"] == "b4"]
+        self.assertEqual(actions, [])
+
+    def test_optout_after_button_blocks_again(self):
+        phone = "aluno-botao-4"
+        accept_by_button(phone, correlation_id="b5")
+        consent_gate(phone, "SAIR", correlation_id="b6")
+        self.assertFalse(consent_status(phone)["consent_active"])
+        blocked = consent_gate(phone, "Quanto é 2+2?", correlation_id="b7")
         self.assertEqual(blocked["answer"], consent_prompt())
 
     def test_perguntar_endpoint_calls_consent_gate_first(self):
