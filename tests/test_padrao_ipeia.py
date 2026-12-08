@@ -212,6 +212,22 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(collection.count(), 1)
         self.assertEqual(collection.get()["ids"], ["c1"])
 
+    def test_relative_paths_resolve_against_jsonl_folder(self):
+        # Indexador 0.13+: arquivos em <coleção>_arquivos/, caminhos relativos ao JSONL.
+        folder = "deepedu_materials_arquivos"
+        files = Path(self.tmp.name) / folder
+        (files / "images").mkdir(parents=True)
+        (files / "sources").mkdir()
+        for name in ("images/p12.webp", "images/f1.png", "images/formula1.png", f"sources/{'d' * 64}.pdf"):
+            (files / name).write_bytes(b"x")
+        _write_jsonl(self.jsonl, [_row("c1", folder=folder)])
+        report = import_package(self.jsonl, embed_documents=_fake_embed)
+        self.assertEqual(report.missing_images, [])
+        stored = self._collection().get(ids=["c1"], include=["metadatas"])["metadatas"][0]
+        figure = json.loads(stored["figure_files"])[0]
+        self.assertEqual(figure, str((files / "images" / "f1.png").resolve()))
+        self.assertTrue(Path(stored["source_file"]).is_absolute())
+
     def test_rejects_chunk_over_model_limit(self):
         _write_jsonl(self.jsonl, [_row("c1", "x " * 9000)])
         with self.assertRaises(PackageFormatError):

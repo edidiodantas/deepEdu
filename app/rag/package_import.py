@@ -1,7 +1,8 @@
 """Importador do pacote do Indexador IPEIA (Padrão IPEIA, PAD-04, PAD-05 e PAD-06).
 
 Lê o JSONL que o Indexador grava em ~/IPEIA/01_DeepEdu/para_importar/deepedu_materials.jsonl
-(uma linha por trecho: `id`, `text`, `metadata`) e grava os trechos no Chroma **como estão**,
+(uma linha por trecho: `id`, `text`, `metadata`; imagens em deepedu_materials_arquivos/,
+com caminhos relativos ao JSONL) e grava os trechos no Chroma **como estão**,
 sem recortar de novo (o recorte partiria o marcador [FÓRMULA …] e separaria o texto das
 imagens). O id do trecho é o id no Chroma: importar o mesmo pacote de novo substitui os
 trechos (upsert) em vez de duplicar.
@@ -69,8 +70,30 @@ def read_package(path: str | Path) -> list[dict]:
                 # O Indexador grava cada id uma vez; se repetir, vale a última linha.
                 rows = [r for r in rows if r["id"] != record_id]
             seen.add(record_id)
-            rows.append({"id": record_id, "text": text, "metadata": meta})
+            rows.append({"id": record_id, "text": text, "metadata": _absolute_paths(meta, source.parent)})
     return rows
+
+
+def _absolute_paths(meta: dict, base: Path) -> dict:
+    """Caminhos de imagem/PDF relativos viram absolutos a partir da pasta do JSONL.
+
+    O Indexador (0.13+) grava caminhos relativos ao JSONL, com os arquivos copiados para
+    <coleção>_arquivos/ ao lado dele (pasta portátil). O Chroma guarda o caminho absoluto,
+    que é o que a rota /imagem abre. Caminhos já absolutos (Indexador antigo) ficam como estão.
+    """
+
+    def fix(value):
+        if not isinstance(value, str) or not value:
+            return value
+        path = Path(value).expanduser()
+        return value if path.is_absolute() else str((base / path).resolve())
+
+    out = dict(meta)
+    for name in _LIST_FIELDS:
+        if isinstance(out.get(name), list):
+            out[name] = [fix(v) for v in out[name]]
+    out["source_file"] = fix(out.get("source_file"))
+    return out
 
 
 def to_chroma_metadata(record: dict) -> dict:
