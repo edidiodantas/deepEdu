@@ -67,13 +67,57 @@ def _render_fontes(data: dict):
             pagina = f", pág. {src['page']}" if src.get("page") else ""
             st.markdown(f"**{i}. {src.get('file', '?')}{pagina}** — relevância {src.get('score', 0):.2f}")
             st.caption(src.get("snippet", ""))
+            if src.get("images"):
+                st.caption(f"{len(src['images'])} imagem(ns) ligada(s) a este trecho (mostradas na resposta).")
         st.caption("Relevância de 0 a 1. Trilha completa: aba ECA / Auditoria, campo Código da resposta.")
+
+
+@st.cache_data(show_spinner=False, ttl=600)
+def _baixar_imagem(url: str) -> bytes | None:
+    try:
+        resp = requests.get(f"{BASE_URL}{url}", timeout=20)
+    except requests.RequestException:
+        return None
+    return resp.content if resp.status_code == 200 else None
+
+
+def _render_imagens(data: dict):
+    """Padrão IPEIA (PAD-03): figuras, tabelas e fórmulas dos trechos citados, para todos."""
+    if data.get("abstained") or data.get("blocked"):
+        return
+    vistas: set[str] = set()
+    for src in data.get("sources") or []:
+        pagina = f", pág. {src['page']}" if src.get("page") else ""
+        for img in src.get("images") or []:
+            if img["url"] in vistas:
+                continue
+            vistas.add(img["url"])
+            conteudo = _baixar_imagem(img["url"])
+            if conteudo:
+                st.image(conteudo, caption=f"{img['kind'].capitalize()} — {src.get('file', '?')}{pagina}")
 
 
 def _render_pergunta(is_admin: bool):
     st.subheader("Pergunte ao tutor")
     st.caption("Escreva sua dúvida de matemática. O tutor responde com base nos materiais da escola.")
     student_id = st.text_input("Seu código de aluno", value="aluno-local")
+    aluno = student_id.strip() or "aluno-local"
+    # Tela de aceite: sem consentimento ativo, mostra o aviso e o botão antes da pergunta.
+    try:
+        status = requests.get(f"{BASE_URL}/consentimento", params={"student_id": aluno}, timeout=20).json()
+    except (requests.RequestException, ValueError):
+        status = {}
+    if status and not status.get("consent_active", True):
+        st.info(status.get("notice", "").replace("\n", "  \n"))
+        if st.button("Li e aceito", type="primary"):
+            try:
+                resp = requests.post(f"{BASE_URL}/consentimento", json={"student_id": aluno}, timeout=20)
+            except requests.RequestException:
+                resp = None
+            if resp is not None and resp.status_code == 200:
+                st.rerun()
+            st.error("Não foi possível registrar o aceite agora.")
+        return
     question = st.text_area("Sua pergunta")
     if st.button("Perguntar", type="primary"):
         if not question.strip():
@@ -95,6 +139,7 @@ def _render_pergunta(is_admin: bool):
             data = {"detail": resp.text}
         if resp.status_code == 200:
             st.write(data.get("answer", ""))
+            _render_imagens(data)
             st.caption(f"Código da resposta: {data.get('correlation_id', '')}")
             if is_admin:
                 _render_fontes(data)
@@ -436,6 +481,24 @@ with tab2:
             st.code(f"{code}\n{body}")
 
 with tab3:
+    st.subheader("Nome da escola no aviso de consentimento")
+    try:
+        ecode, edata = _get("/admin/escola")
+    except requests.RequestException:
+        ecode, edata = 0, {}
+    atual = edata.get("name", "") if ecode == 200 and isinstance(edata, dict) else ""
+    novo_nome = st.text_input("Nome da escola", value=atual, max_chars=120, key="nome_escola")
+    st.caption("Aparece no aviso que o aluno lê antes de clicar em \"Li e aceito\". Em branco, volta ao valor do .env.")
+    if st.button("Salvar nome da escola"):
+        try:
+            scode, sbody = _post("/admin/escola", {"name": novo_nome})
+        except requests.RequestException as exc:
+            scode, sbody = 0, str(exc)
+        if scode == 200:
+            st.success("Nome da escola salvo.")
+        else:
+            st.error(f"Erro {scode}: {sbody}")
+    st.divider()
     st.subheader("Matrícula ECA (Lei 15.211/2025)")
     st.caption("Cadastre o aluno com o consentimento dos responsáveis, consulte a trilha de auditoria e registre incidentes.")
     enroll_phone = st.text_input("Telefone do aluno", value="+5511999999999", key="enroll_phone")

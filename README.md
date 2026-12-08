@@ -99,8 +99,8 @@ Tabelas e fórmulas em texto/Unicode costumam ser extraídas melhor com PyMuPDF;
 Chunks (padrão atual no `.env`):
 
 ```env
-CHUNK_CHILD_TOKENS=600
-CHUNK_OVERLAP_TOKENS=120
+CHUNK_CHILD_TOKENS=512
+CHUNK_OVERLAP_TOKENS=64
 ```
 
 Após mudar chunk/overlap, rode de novo `python scripts/run_indexing.py` (a coleção Chroma é reconstruída).

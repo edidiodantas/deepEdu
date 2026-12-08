@@ -6,8 +6,14 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# Portas: variável de ambiente > PORT= no .env e PANEL_PORT= no control_panel/.env > padrão.
+porta_env() { [[ -f "$2" ]] && grep -E "^$1=[0-9]+$" "$2" | tail -n 1 | cut -d= -f2; }
+API_PORT="${API_PORT:-$(porta_env PORT .env)}"
+PANEL_PORT="${PANEL_PORT:-$(porta_env PANEL_PORT control_panel/.env)}"
 API_PORT="${API_PORT:-8000}"
 PANEL_PORT="${PANEL_PORT:-8501}"
+# O painel fala com a API na mesma porta escolhida aqui.
+export CLOUD_API_BASE_URL="http://127.0.0.1:${API_PORT}"
 # 127.0.0.1 = só nesta máquina; o serviço do servidor usa 0.0.0.0 (rede).
 PANEL_HOST="${PANEL_HOST:-127.0.0.1}"
 LOG_DIR="$ROOT/data/logs"

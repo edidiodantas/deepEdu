@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 
 from app.audit.admin_audit import audited_admin_action
+from app.audit.consent import school_name, set_school_name
 from app.audit.enrollment import admin_enroll_student
 from app.audit.hashing import phone_hash
 from app.audit.metrics import quality_metrics
@@ -35,6 +36,22 @@ from app.rag.materials import (
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin_api_key)])
+
+
+@router.get("/escola")
+def get_school_name():
+    """Nome da escola usado no aviso de consentimento."""
+    return {"name": school_name(), "env_default": settings.CONSENT_SCHOOL_NAME}
+
+
+@router.post("/escola")
+@audited_admin_action("admin.school_name.update", "consent")
+def update_school_name(name: str = ""):
+    """Salva o nome da escola do aviso de consentimento (vazio volta ao .env)."""
+    try:
+        return {"ok": True, "name": set_school_name(name)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/billing/activate")

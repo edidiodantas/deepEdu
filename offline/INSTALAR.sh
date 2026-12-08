@@ -131,6 +131,10 @@ if [[ "$UPDATE" -eq 0 ]]; then
   fi
 fi
 set_env HF_HUB_OFFLINE 1   # usa só os modelos copiados, sem tentar internet
+# bge-m3 (Padrão IPEIA): pasta local com model.safetensors, que qualquer versão do torch abre.
+if bash scripts/montar_bge_m3_local.sh "$HF_HUB" >/dev/null 2>&1; then
+  set_env EMBEDDING_MODEL_PATH ./data/models/bge-m3
+fi
 [[ -f control_panel/.env ]] || cp control_panel/.env.example control_panel/.env
 ADMIN_KEY="$(grep -E '^ADMIN_API_KEY=' .env | cut -d= -f2- || true)"
 printf 'Chave de administrador do DeepEdu (painel -> barra lateral):\n%s\n' "$ADMIN_KEY" >CHAVE_ADMIN.txt

@@ -7,7 +7,6 @@ from langchain_core.documents import Document
 
 from app.audit.service import log_event
 from app.core.config import settings
-from app.rag.constants import COLLECTION_NAME
 
 ABSTINENCE_MESSAGE = (
     "Não encontrei material suficiente no acervo para responder com segurança. "
@@ -65,15 +64,9 @@ def _normalize_doc_score(doc: Document) -> float:
 
 
 def _vector_max_score(query: str) -> float:
-    from langchain_chroma import Chroma
-    from langchain_huggingface import HuggingFaceEmbeddings
+    from app.rag.embeddings import open_vectordb
 
-    embeddings = HuggingFaceEmbeddings(model_name=settings.EMBEDDING_MODEL)
-    vectordb = Chroma(
-        collection_name=COLLECTION_NAME,
-        persist_directory=settings.CHROMA_DIR,
-        embedding_function=embeddings,
-    )
+    vectordb = open_vectordb()
     try:
         count = vectordb._collection.count()
     except Exception:

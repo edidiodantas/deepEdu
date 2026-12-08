@@ -48,8 +48,13 @@ def file_sha256(path: Path) -> str:
 def build_manifest(materials_dir: str | Path) -> dict:
     """Lista os materiais indexáveis com tamanho e hash; inclui um hash do conjunto."""
     root = Path(materials_dir)
+    if root.is_file():
+        # Pacote do Indexador IPEIA: um JSONL só, com os trechos prontos.
+        paths, root = [root], root.parent
+    else:
+        paths = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in _MATERIAL_SUFFIXES)
     files = []
-    for path in sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in _MATERIAL_SUFFIXES):
+    for path in paths:
         files.append(
             {
                 "name": path.relative_to(root).as_posix(),

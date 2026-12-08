@@ -38,7 +38,11 @@ class Settings(BaseSettings):
     # Prompt e orcamento de tokens (RF46)
     PROMPT_FILE: str = "prompts/v1_tutor_em.md"
     PROMPT_MAX_TOKENS: int = 480
-    RAG_CONTEXT_MAX_TOKENS: int = 1200
+    # Padrão IPEIA: cabem RETRIEVAL_TOP_K (3) trechos de 512 tokens, com folga para o
+    # cabeçalho "Fonte:" e a diferença entre os tokenizadores do bge-m3 e do Qwen.
+    # Janela do Qwen2.5-0.5B: 32 768 tokens; prompt + contexto + histórico + pergunta +
+    # resposta (480 + 1800 + 800 + 400 + 1024) ≈ 4 500.
+    RAG_CONTEXT_MAX_TOKENS: int = 1800
     HISTORY_MAX_TOKENS: int = 800
     HISTORY_SUMMARY_TRIGGER: int = 600
     USER_MESSAGE_MAX_TOKENS: int = 400
@@ -47,16 +51,22 @@ class Settings(BaseSettings):
     RERANK_ENABLED: bool = True
     # monoPTT5-3B (Unicamp): reranker treinado para português. Pede GPU ou bastante RAM.
     RERANK_MODEL: str = "unicamp-dl/monoptt5-3b"
-    # Chunks maiores (~600 tokens) com overlap ~20% — melhor para livros didáticos.
-    CHUNK_CHILD_TOKENS: int = 600
-    CHUNK_OVERLAP_TOKENS: int = 120
+    # Padrão IPEIA (PAD-02): trechos de até 512 tokens do bge-m3, sobreposição de 64.
+    CHUNK_CHILD_TOKENS: int = 512
+    CHUNK_OVERLAP_TOKENS: int = 64
 
     # LangSmith (RF31)
     LANGCHAIN_TRACING_V2: bool = False
     LANGSMITH_API_KEY: str = ""
     LANGCHAIN_PROJECT: str = "deepedu-dev"
 
-    EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    # Padrão IPEIA (PAD-01): bge-m3 (1024 dimensões, até 8192 tokens). Trocar exige reindexar.
+    EMBEDDING_MODEL: str = "BAAI/bge-m3"
+    # Pasta local com os arquivos do mesmo modelo (vazio = baixa/usa o cache do Hugging Face).
+    # scripts/montar_bge_m3_local.sh monta ./data/models/bge-m3 a partir de um cache existente.
+    EMBEDDING_MODEL_PATH: str = ""
+    # Pacote do Indexador IPEIA (PAD-05): trechos prontos, importados sem recortar de novo.
+    INDEXADOR_JSONL: str = "~/IPEIA/01_DeepEdu/para_importar/deepedu_materials.jsonl"
 
     CHROMA_DIR: str = "./data/chroma"
     # Versões guardadas da base vetorial (art. 17, § 4º, VIII): cópia + manifesto por reindexação.

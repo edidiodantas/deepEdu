@@ -13,7 +13,8 @@ from app.core.config import settings
 from app.core.hardware import runtime_status
 from app.core.langsmith_setup import configure_langsmith
 from app.core.startup_checks import run_startup_checks
-from app.services.consent_gate import consent_gate
+from app.rag.chunk_images import MEDIA_TYPES, image_file, stored_chunk_metadata
+from app.services.consent_gate import accept_by_button, consent_gate, consent_status
 from app.services.tutor_service import answer_question_detailed
 
 app = FastAPI(title=settings.APP_NAME)
@@ -22,6 +23,10 @@ app.include_router(admin_router)
 
 class LocalQuestion(BaseModel):
     question: str = Field(min_length=1)
+    student_id: str = "aluno-local"
+
+
+class ConsentAccept(BaseModel):
     student_id: str = "aluno-local"
 
 
@@ -53,6 +58,20 @@ def health():
     }
 
 
+@app.get("/consentimento")
+def consentimento_status(student_id: str = "aluno-local"):
+    """Tela de aceite: diz se o aluno já aceitou e devolve o aviso. Não registra nada."""
+    return consent_status(student_id.strip() or "aluno-local")
+
+
+@app.post("/consentimento")
+def consentimento_aceitar(body: ConsentAccept):
+    """Botão "Li e aceito": registra o consentimento (Lei 15.211/2025, art. 12, § 2º)."""
+    student_id = body.student_id.strip() or "aluno-local"
+    correlation_id = str(uuid.uuid4())
+    return {"correlation_id": correlation_id, **accept_by_button(student_id, correlation_id=correlation_id)}
+
+
 @app.post("/perguntar")
 def perguntar(body: LocalQuestion):
     """Pergunta local. Grava a mesma trilha de auditoria do tutor."""
@@ -72,6 +91,18 @@ def perguntar(body: LocalQuestion):
     )
     # sources = trechos do material didático usados (o painel mostra só ao administrador).
     return {"correlation_id": correlation_id, **result}
+
+
+@app.get("/imagem")
+def imagem_do_trecho(trecho: str, n: int = 0):
+    """Imagem `n` ligada a um trecho do acervo (Padrão IPEIA, PAD-03).
+
+    Só serve arquivos que o próprio índice liga ao trecho: o caminho nunca vem da URL.
+    """
+    path = image_file(stored_chunk_metadata(trecho), n)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Imagem não encontrada")
+    return FileResponse(path, media_type=MEDIA_TYPES.get(path.suffix.lower()))
 
 
 @app.post("/webhook/asaas")

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from app.audit.hashing import phone_hash, pseudonymize_session_id
 from app.audit.repository import get_enrollment
 from app.audit.repository import append_consent_log, get_latest_consent
@@ -11,14 +13,58 @@ def _normalize(text: str) -> str:
     return normalize_text(text)
 
 
+SCHOOL_NAME_MAX = 120
+
+
+def _school_name_file() -> Path:
+    """Nome da escola salvo pelo painel do administrador (fica em data/, fora do código)."""
+    return Path(settings.MATERIALS_DIR).parent / "escola.txt"
+
+
+def school_name() -> str:
+    """Nome mostrado no aviso: o salvo pelo painel; sem ele, CONSENT_SCHOOL_NAME do .env."""
+    try:
+        saved = _school_name_file().read_text(encoding="utf-8").strip()
+    except OSError:
+        saved = ""
+    return saved or settings.CONSENT_SCHOOL_NAME.strip() or "sua escola"
+
+
+def set_school_name(name: str) -> str:
+    """Salva o nome (uma linha, até 120 caracteres). Vazio volta ao valor do .env."""
+    clean = " ".join((name or "").split())
+    if len(clean) > SCHOOL_NAME_MAX:
+        raise ValueError(f"Nome da escola com mais de {SCHOOL_NAME_MAX} caracteres")
+    path = _school_name_file()
+    if clean:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(clean + "\n", encoding="utf-8")
+    elif path.exists():
+        path.unlink()
+    return school_name()
+
+
 def consent_prompt() -> str:
-    school = settings.CONSENT_SCHOOL_NAME.strip() or "sua escola"
+    school = school_name()
     return (
         f"Ola! Sou o tutor de Matematica da {school}.\n"
         "Para te ajudar, registro nossas conversas de forma segura, conforme a "
         "politica de privacidade da escola e a lei de protecao de menores no ambiente digital.\n"
         "Seus pais ou responsaveis autorizaram este uso.\n"
         "Responda ACEITO para continuar ou SAIR para encerrar.\n"
+        "Duvidas sobre privacidade: fale com a secretaria da escola."
+    )
+
+
+def consent_notice() -> str:
+    """Aviso mostrado na tela de aceite (botão "Li e aceito"), sem a instrução de digitar ACEITO."""
+    school = school_name()
+    return (
+        f"Sou o tutor de Matematica da {school}.\n"
+        "Para te ajudar, registro nossas conversas de forma segura, conforme a "
+        "politica de privacidade da escola e a lei de protecao de menores no ambiente digital.\n"
+        "Seus pais ou responsaveis autorizaram este uso.\n"
+        "Para encerrar a qualquer momento, envie SAIR.\n"
         "Duvidas sobre privacidade: fale com a secretaria da escola."
     )
 
