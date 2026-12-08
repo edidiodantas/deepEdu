@@ -73,7 +73,8 @@ def format_rag_context(docs: list, max_tokens: int | None = None) -> str:
     parts: list[str] = []
     for doc in docs[:top_k]:
         meta = getattr(doc, "metadata", {}) or {}
-        source = meta.get("source_file") or meta.get("source") or "acervo"
+        # Trechos do Indexador IPEIA trazem o nome do livro; source_file é o PDF do pacote.
+        source = meta.get("document_name") or meta.get("source_file") or meta.get("source") or "acervo"
         page = meta.get("page")
         header = f"Fonte: {source}" + (f", p.{page}" if page not in (None, "") else "")
         body, _ = neutralize(f"{header}\n{doc.page_content}")

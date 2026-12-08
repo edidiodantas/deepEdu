@@ -43,7 +43,7 @@ env_value() {  # lê KEY do .env do projeto, com valor padrão
 }
 
 LLM_MODEL="$(env_value LLM_MODEL amadeusai/Amadeus-Verbo-FI-Qwen2.5-0.5B-PT-BR-Instruct)"
-EMBEDDING_MODEL="$(env_value EMBEDDING_MODEL sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)"
+EMBEDDING_MODEL="$(env_value EMBEDDING_MODEL BAAI/bge-m3)"
 RERANK_ENABLED="$(env_value RERANK_ENABLED true | tr '[:upper:]' '[:lower:]')"
 RERANK_MODEL="$(env_value RERANK_MODEL unicamp-dl/monoptt5-3b)"
 MODELS=("$LLM_MODEL" "$EMBEDDING_MODEL")
@@ -103,7 +103,7 @@ EXCLUDES=(
   --exclude=./.env --exclude=./control_panel/.env --exclude=./CHAVE_ADMIN.txt
   --exclude='./data/audit/*.db' --exclude='./data/billing/*.db'
   --exclude='./data/chat_history/*.db' --exclude=./data/logs --exclude=./data/backups
-  --exclude=./docs/.pdf-venv --exclude=./.pytest_cache --exclude=./.mypy_cache --exclude=./.git
+  --exclude=./data/models --exclude=./docs/.pdf-venv --exclude=./.pytest_cache --exclude=./.mypy_cache --exclude=./.git
 )
 if [[ "$INCLUDE_DATA" -eq 0 ]]; then
   EXCLUDES+=(--exclude='./data/materials/*' --exclude='./data/chroma/*')
@@ -116,11 +116,24 @@ echo "    materiais: $(find "$PKG/deepEdu/data/materials" -type f ! -name .gitke
 # 5) Modelos Hugging Face (copiados do cache; baixa o que faltar).
 step "5/6 Modelos de IA"
 HF_HUB="${HF_HOME:-$HOME/.cache/huggingface}/hub"
+# Outros caches já baixados nesta máquina (separados por ":"), olhados antes de baixar.
+EXTRA_HF_HUBS="${EXTRA_HF_HUBS:-/mnt/nvme/ed-dio/huggingface/hub}"
 mkdir -p "$PKG/hf_hub"
 MISSING=()
+model_complete() {  # o cache do modelo tem os pesos no snapshot de refs/main?
+  local dir="$1" ref
+  [[ -f "$dir/refs/main" ]] || return 1
+  ref="$(cat "$dir/refs/main")"
+  compgen -G "$dir/snapshots/$ref/*.safetensors" >/dev/null || compgen -G "$dir/snapshots/$ref/*.bin" >/dev/null
+}
 for model in "${MODELS[@]}"; do
-  cache_dir="$HF_HUB/models--${model//\//--}"
-  if HF_HUB_DISABLE_PROGRESS_BARS=1 .venv/bin/python - "$model" >/dev/null 2>&1 <<'PY'
+  name="models--${model//\//--}"
+  cache_dir="$HF_HUB/$name"
+  IFS=: read -ra extra_hubs <<<"$EXTRA_HF_HUBS"
+  for hub in "$HF_HUB" "${extra_hubs[@]}"; do
+    if model_complete "$hub/$name"; then cache_dir="$hub/$name"; break; fi
+  done
+  if ! model_complete "$cache_dir" && HF_HUB_DISABLE_PROGRESS_BARS=1 .venv/bin/python - "$model" >/dev/null 2>&1 <<'PY'
 import sys
 from huggingface_hub import snapshot_download
 snapshot_download(repo_id=sys.argv[1])

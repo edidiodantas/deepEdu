@@ -67,7 +67,34 @@ def _render_fontes(data: dict):
             pagina = f", pág. {src['page']}" if src.get("page") else ""
             st.markdown(f"**{i}. {src.get('file', '?')}{pagina}** — relevância {src.get('score', 0):.2f}")
             st.caption(src.get("snippet", ""))
+            if src.get("images"):
+                st.caption(f"{len(src['images'])} imagem(ns) ligada(s) a este trecho (mostradas na resposta).")
         st.caption("Relevância de 0 a 1. Trilha completa: aba ECA / Auditoria, campo Código da resposta.")
+
+
+@st.cache_data(show_spinner=False, ttl=600)
+def _baixar_imagem(url: str) -> bytes | None:
+    try:
+        resp = requests.get(f"{BASE_URL}{url}", timeout=20)
+    except requests.RequestException:
+        return None
+    return resp.content if resp.status_code == 200 else None
+
+
+def _render_imagens(data: dict):
+    """Padrão IPEIA (PAD-03): figuras, tabelas e fórmulas dos trechos citados, para todos."""
+    if data.get("abstained") or data.get("blocked"):
+        return
+    vistas: set[str] = set()
+    for src in data.get("sources") or []:
+        pagina = f", pág. {src['page']}" if src.get("page") else ""
+        for img in src.get("images") or []:
+            if img["url"] in vistas:
+                continue
+            vistas.add(img["url"])
+            conteudo = _baixar_imagem(img["url"])
+            if conteudo:
+                st.image(conteudo, caption=f"{img['kind'].capitalize()} — {src.get('file', '?')}{pagina}")
 
 
 def _render_pergunta(is_admin: bool):
@@ -112,6 +139,7 @@ def _render_pergunta(is_admin: bool):
             data = {"detail": resp.text}
         if resp.status_code == 200:
             st.write(data.get("answer", ""))
+            _render_imagens(data)
             st.caption(f"Código da resposta: {data.get('correlation_id', '')}")
             if is_admin:
                 _render_fontes(data)

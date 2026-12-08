@@ -35,3 +35,8 @@ control_panel/.streamlit/secrets.toml
 # Logs do scripts/iniciar.sh
 data/logs/
 data/escola.txt
+
+# Modelos montados localmente (links para o cache do Hugging Face)
+data/models/
+# Cópias de segurança locais (índice, bancos)
+data/backups/

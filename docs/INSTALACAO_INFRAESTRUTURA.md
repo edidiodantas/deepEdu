@@ -773,7 +773,7 @@ ollama run qwen2.5-math:1.5b-instruct "2+2=?"
 O modelo padrão está em `.env.example`:
 
 ```
-EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+EMBEDDING_MODEL=BAAI/bge-m3
 ```
 
 Pré-baixar (evita demora na primeira indexação):
@@ -784,7 +784,7 @@ source .venv/bin/activate
 
 python << 'PY'
 from sentence_transformers import SentenceTransformer
-model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+model = SentenceTransformer("BAAI/bge-m3")
 print("Embeddings OK, dimensão:", model.get_sentence_embedding_dimension())
 PY
 ```
@@ -823,7 +823,7 @@ HISTORY_MAX_TOKENS=800
 RETRIEVAL_TOP_K=3
 
 # Embeddings e Chroma
-EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+EMBEDDING_MODEL=BAAI/bge-m3
 CHROMA_DIR=./data/chroma
 MATERIALS_DIR=./data/materials
 

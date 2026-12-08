@@ -55,10 +55,13 @@ def source_hit(expected_document: str, docs) -> bool | None:
     expected = os.path.basename((expected_document or "").strip()).lower()
     if not expected:
         return None
-    found = {
-        os.path.basename(str((d.metadata or {}).get("source_file") or (d.metadata or {}).get("source") or "")).lower()
-        for d in docs
-    }
+    found = set()
+    for d in docs:
+        meta = d.metadata or {}
+        # Trechos do Indexador IPEIA: o nome do livro está em document_name.
+        for value in (meta.get("document_name"), meta.get("source_file") or meta.get("source")):
+            if value:
+                found.add(os.path.basename(str(value)).lower())
     return expected in found
 
 

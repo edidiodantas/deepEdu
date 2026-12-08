@@ -20,7 +20,7 @@
 | Componente | Máximo (tokens) | Variável de config | Observação |
 |------------|:---------------:|-------------------|------------|
 | Prompt de sistema | 480 | `PROMPT_MAX_TOKENS` | Ver `prompts/v1_tutor_em.md` (~330–430 na prática, com a seção Segurança) |
-| Contexto RAG (total) | 1.200 | `RAG_CONTEXT_MAX_TOKENS` | Soma de todos os chunks injetados (truncados se preciso) |
+| Contexto RAG (total) | 1.800 | `RAG_CONTEXT_MAX_TOKENS` | Soma de todos os chunks injetados (truncados se preciso) |
 | Histórico de chat | 800 | `HISTORY_MAX_TOKENS` | Buffer + resumo (RF08) |
 | Mensagem do usuário | 400 | `USER_MESSAGE_MAX_TOKENS` | Truncar se exceder; pedir reformulação |
 | Overhead (tags, formatação) | 100 | — | Marcadores `<context>`, etc. |
@@ -48,8 +48,8 @@ Se ainda exceder após truncagem: **abstinência** (RF37) com mensagem pedindo p
 
 | Parâmetro | Valor padrão | Justificativa |
 |-----------|:------------:|---------------|
-| `RETRIEVAL_TOP_K` | 3 | Até 3 chunks; o runtime trunca para caber em 1.200 tokens de contexto |
-| `CHUNK_CHILD_TOKENS` | 600 | Livros didáticos: pedaços maiores, contexto coerente |
+| `RETRIEVAL_TOP_K` | 3 | Até 3 chunks; o runtime trunca para caber em 1.800 tokens de contexto |
+| `CHUNK_CHILD_TOKENS` | 512 | Padrão IPEIA (PAD-02): até 512 tokens do bge-m3, sobreposição 64 |
 | `CHUNK_OVERLAP_TOKENS` | 120 | ~20% de overlap — evita cortar no meio da explicação |
 | `LLM_MAX_NEW_TOKENS` | 1.024 | Respostas pedagógicas com passos |
 | `LLM_TEMPERATURE` | 0.3 | Menor variância em matemática |
@@ -96,7 +96,7 @@ Registrar no LangSmith (RF31): `input_tokens`, `rag_tokens`, `history_tokens`, `
 [System — máx. 480 tokens]
 {prompts/v1_tutor_em.md}
 
-[Contexto RAG — máx. 1.200 tokens]
+[Contexto RAG — máx. 1.800 tokens]
 <context>
 {chunk_1}
 ---

@@ -2,13 +2,13 @@ from pathlib import Path
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from app.audit.service import log_event
 from app.core.config import settings
 from app.rag.loader import load_materials
 from app.rag.constants import COLLECTION_NAME
+from app.rag.embeddings import collection_metadata, embedding_tokenizer, make_embeddings, open_vectordb
 from app.rag.index_versions import create_version
 
 
@@ -43,10 +43,11 @@ def build_index(correlation_id: str = "index-job"):
             metadata={"chars": len(doc.page_content)},
         )
 
-    # CHUNK_*_TOKENS ≈ tokens; splitter usa caracteres (~4 chars/token).
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=settings.CHUNK_CHILD_TOKENS * 4,
-        chunk_overlap=max(0, settings.CHUNK_OVERLAP_TOKENS * 4),
+    # PAD-02: trechos medidos com o tokenizador do próprio bge-m3 (512 tokens, sobreposição 64).
+    splitter = RecursiveCharacterTextSplitter.from_huggingface_tokenizer(
+        embedding_tokenizer(),
+        chunk_size=settings.CHUNK_CHILD_TOKENS,
+        chunk_overlap=max(0, settings.CHUNK_OVERLAP_TOKENS),
         separators=["\n\n", "\n", ". ", " ", ""],
     )
     chunks = splitter.split_documents(docs)
@@ -58,13 +59,13 @@ def build_index(correlation_id: str = "index-job"):
     Path(settings.CHROMA_DIR).mkdir(parents=True, exist_ok=True)
     _clear_collection(settings.CHROMA_DIR, COLLECTION_NAME)
 
-    embeddings = HuggingFaceEmbeddings(model_name=settings.EMBEDDING_MODEL)
     vectordb = Chroma.from_documents(
         documents=chunks,
-        embedding=embeddings,
+        embedding=make_embeddings(),
         persist_directory=settings.CHROMA_DIR,
         collection_name=COLLECTION_NAME,
-        collection_metadata={"hnsw:space": "cosine"},
+        # PAD-01: o nome do modelo fica gravado na coleção, para a busca conferir.
+        collection_metadata=collection_metadata(),
     )
     try:
         vectordb.persist()
@@ -101,12 +102,7 @@ def build_index(correlation_id: str = "index-job"):
 
 def load_indexed_documents() -> list[Document]:
     """Carrega chunks já indexados (para BM25 alinhado ao Chroma)."""
-    embeddings = HuggingFaceEmbeddings(model_name=settings.EMBEDDING_MODEL)
-    vectordb = Chroma(
-        collection_name=COLLECTION_NAME,
-        persist_directory=settings.CHROMA_DIR,
-        embedding_function=embeddings,
-    )
+    vectordb = open_vectordb()
     raw = vectordb.get(include=["documents", "metadatas"])
     documents = raw.get("documents") or []
     metadatas = raw.get("metadatas") or []

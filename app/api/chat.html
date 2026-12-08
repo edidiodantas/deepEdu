@@ -122,6 +122,25 @@
     .erro { border: 1px solid #e7b3b3; background: #fff6f6; }
     .aceite { border: 2px solid #174ea6; }
     .aceite button { margin-top: 10px; padding: 8px 16px; }
+    /* Padrão IPEIA (PAD-03): imagens do trecho citado, abaixo da resposta. */
+    .imagens {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      white-space: normal;
+    }
+    .imagens figure { margin: 0; max-width: 100%; }
+    .imagens a { display: block; }
+    .imagens img {
+      display: block;
+      max-width: 100%;
+      max-height: 320px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+    }
+    .imagens figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
     form {
       display: flex;
       align-items: center;
@@ -253,6 +272,39 @@
       });
     }
 
+    // Figuras, tabelas e fórmulas ligadas aos trechos que embasaram a resposta (PAD-03).
+    function mostrarImagens(bolhaTutor, fontes) {
+      const vistas = new Set();
+      const caixa = document.createElement("div");
+      caixa.className = "imagens";
+      for (const fonte of fontes) {
+        for (const img of fonte.images || []) {
+          if (vistas.has(img.url)) continue;
+          vistas.add(img.url);
+          const fig = document.createElement("figure");
+          const link = document.createElement("a");
+          link.href = img.url;
+          link.target = "_blank";
+          link.rel = "noopener";
+          const el = document.createElement("img");
+          el.src = img.url;
+          el.loading = "lazy";
+          const pagina = fonte.page ? ", pág. " + fonte.page : "";
+          el.alt = img.kind + " de " + fonte.file + pagina;
+          el.addEventListener("error", () => fig.remove());
+          link.appendChild(el);
+          const legenda = document.createElement("figcaption");
+          legenda.textContent = img.kind.charAt(0).toUpperCase() + img.kind.slice(1) + " — " + fonte.file + pagina;
+          fig.append(link, legenda);
+          caixa.appendChild(fig);
+        }
+      }
+      if (caixa.childElementCount) {
+        bolhaTutor.appendChild(caixa);
+        lista.scrollTop = lista.scrollHeight;
+      }
+    }
+
     async function perguntar(question, espera) {
       enviar.disabled = true;
       try {
@@ -268,6 +320,7 @@
           return;
         }
         espera.textContent = data.answer || "Não posso atender a esse pedido.";
+        if (!data.abstained && !data.blocked) mostrarImagens(espera, data.sources || []);
       } catch (err) {
         espera.classList.add("erro");
         espera.textContent = "Não consegui falar com o tutor nesta máquina.";
